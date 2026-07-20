@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# market data — broker-derived / large, not for redistribution
+data/
+
+# never commit secrets
+*config*.json
+*.secret

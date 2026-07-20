@@ -1,0 +1,71 @@
+{
+  "registered_utc": "2026-07-18T (written BEFORE any test code ran - Hydra pre-registration)",
+  "holdout_split": "2025-01-01 (where sample size permits; small-n tests are full-sample + bootstrap and their evidence is capped at 'weak' by design)",
+  "composite": "equal-weight mean of daily close-to-close returns of nas100, us30, sp500, dax (from M15 files on disk)",
+  "fdr": "Benjamini-Hochberg q=0.10 across ALL structural tests in this registry",
+  "tests": {
+    "S001_turn_of_month": {
+      "spec": "TOM window = last 1 + first 3 trading days of each month. Composite daily returns. Compare mean in-window vs out-window.",
+      "prediction": "mean(TOM) > mean(non-TOM) in-sample AND holdout; robustness: shifting window +/-1 day must not flip the sign",
+      "kill": "in-sample diff <= 0, or holdout diff <= 0, or +/-1 day shift flips sign"
+    },
+    "S002_vix_regime_trend": {
+      "spec": "Per index: long if close > 200d SMA else short, next-day return. Regime: VIX close > rolling 60d median = HIGH. Compare trend expectancy HIGH vs LOW regime, composite.",
+      "prediction": "trend expectancy higher in HIGH-vol regime, in-sample and holdout",
+      "kill": "HIGH - LOW expectancy diff <= 0 in-sample, or holdout disagrees in sign",
+      "note": "differs from buried naive trend/VIX idea: conditions EXPECTANCY of an existing validated signal, not on/off switching"
+    },
+    "S003_opex_week": {
+      "spec": "Monthly opex = 3rd Friday. Opex week = Mon-Fri containing it; post week = following Mon-Fri. Realized vol = std of composite daily returns within week. Paired per month: post minus opex.",
+      "prediction": "mean paired diff (post - opex) realized vol > 0, in-sample and holdout",
+      "kill": "diff <= 0 in-sample or holdout sign flip"
+    },
+    "S004_london_fix": {
+      "spec": "EURUSD M15 (server time: fix = 18:00). Month-end trading days only. pre = return 17:00->18:00, post = return 18:00->19:00. Statistic: mean of sign(pre)*post.",
+      "prediction": "mean(sign(pre)*post) < 0 (partial reversal), beyond 0.6 pip cost",
+      "kill": "statistic >= 0 or |statistic| <= cost; requires MT5 open for data else PENDING",
+      "approximation": "server 18:00 == London 16:00 in both DST periods (EET/EEST vs UK)"
+    },
+    "S005_pre_fomc_drift": {
+      "spec": "sp500 M15. Scheduled FOMC statement days (Fed calendar). Enter close 14:00 NY day BEFORE, exit 13:45 NY statement day. Baseline: all matched same-clock windows on non-FOMC Tue/Wed.",
+      "prediction": "mean FOMC-window return > baseline mean; bootstrap P(diff>0) > 90%",
+      "kill": "diff <= 0 or bootstrap < 90% or top-3 meetings carry the whole effect",
+      "note": "n ~= 35 - evidence capped at 'weak/supporting' regardless of outcome"
+    },
+    "S006_eia_inventory": {
+      "spec": "USOIL M15 (server time). EIA weeks approximated as all Wednesdays (holiday shifts accepted as noise, pre-registered). Initial move = 17:30->18:00 server (10:30->11:00 NY). Continuation = sign agreement of 18:00->22:45 move with initial.",
+      "prediction": "P(continuation) > 0.5, binomial p < 0.05, and positive expectancy after 2bps cost",
+      "kill": "P <= 0.5 or expectancy <= cost; requires MT5 open for data else PENDING"
+    },
+    "S007_quarter_end_rebalance": {
+      "spec": "Divergence = composite equity QTD return minus TLT QTD return, measured at close T-4 before quarter end. Outcome = composite return over final 3 trading days. Statistic: Spearman corr(divergence, outcome).",
+      "prediction": "negative correlation (pensions sell the winner)",
+      "kill": "corr >= 0 or bootstrap P(corr<0) < 90%",
+      "note": "n ~= 18 quarters - evidence capped at 'weak' regardless of outcome"
+    },
+    "S009_volume_participation": {
+      "spec": "Per index: session volume = sum of M15 volume. Signal day = volume > 1.5x mean of PRIOR 20 sessions AND nonzero day return. Enter at signal-day close in sign(day return), hold 5 sessions. Baseline = identical direction-following rule on ALL days (no volume filter). Pooled across 4 indices.",
+      "prediction": "signal-day expectancy > baseline expectancy (participation marks institutional accumulation whose execution continues for days), in-sample and holdout",
+      "kill": "filtered - unfiltered expectancy <= 0 in-sample, or holdout sign flip",
+      "note": "distinct from buried intraday VSA: daily participation conditioning of multi-day follow-through",
+      "amendment": "nas100 ONLY - other index files carry no volume column. Amended before any S009 result was observed (first run errored on the missing column)."
+    },
+    "S010_cot_positioning": {
+      "spec": "CFTC legacy COT weekly (gold, oil, EUR, BTC futures). Statistic: when large-spec net position WoW change is in the top quintile of trailing 3y, next-week price return in the same direction. PENDING data download.",
+      "prediction": "positive expectancy following extreme positioning CHANGES (footprint of active accumulation)",
+      "kill": "expectancy <= 0 in-sample or holdout flip",
+      "amendment_pre_test": "Frozen BEFORE the test ran. net = NoncommLong - NoncommShort per report (as-of Tuesday d). Signal week: |net_d - net_prev| >= 80th pctile of trailing 156 weeks of |WoW change| (prior weeks only, min 52). Direction = sign(change). Release lag honored: entry = first daily close on/after d+6 (post-Friday-release), exit = first daily close on/after d+13. Markets by CFTC code: gold 088691 (XAU D1 2014+), WTI 067651 (USOIL M15->daily 2018+), EUR 099741 (EURUSD M15->daily 2020+); BTC excluded (no price symbol on broker). Pooled expectancy, split 2025-01-01."
+    },
+    "S011_cross_asset_rs": {
+      "spec": "Last trading day of each week: rank 4 indices by trailing 20-session return. Next week: long top-ranked, short bottom-ranked; weekly spread = (r_top - r_bottom)/2.",
+      "prediction": "mean weekly spread > 0 (capital concentration persists week to week), in-sample and holdout",
+      "kill": "mean spread <= 0 in-sample, or holdout sign flip"
+    },
+    "S008_gold_seasonal": {
+      "spec": "XAUUSD daily (Stooq, full history from 2000). Window = Aug 1 - Oct 31 (frozen from literature, never tuned). Compare mean daily return in-window vs rest.",
+      "amendment_pre_test": "Data source amended to MT5 XAUUSDm D1 (2014-2026) - Stooq/FRED blocked from this network. Amended while S008 was still PENDING; no result had been observed.",
+      "prediction": "in-window > rest for 2000-2024 in-sample AND 2025+ holdout",
+      "kill": "in-sample diff <= 0 or holdout diff <= 0"
+    }
+  }
+}
